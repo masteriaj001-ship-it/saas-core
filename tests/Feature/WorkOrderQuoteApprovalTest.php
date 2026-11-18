@@ -177,6 +177,141 @@ class WorkOrderQuoteApprovalTest extends TestCase
         );
     }
 
+    public function test_confirmed_page_rejects_missing_signature_after_approve(): void
+    {
+        $this->workOrder->update(['status' => WorkOrderStatusEnum::Approved->value]);
+
+        $response = $this->get("/presupuesto/{$this->workOrder->id}/aprobado");
+
+        $response->assertStatus(403);
+        $response->assertDontSee($this->workOrder->code);
+    }
+
+    public function test_confirmed_page_rejects_missing_signature_after_reject(): void
+    {
+        $this->workOrder->update(['status' => WorkOrderStatusEnum::Rejected->value]);
+
+        $response = $this->get("/presupuesto/{$this->workOrder->id}/rechazado");
+
+        $response->assertStatus(403);
+        $response->assertDontSee($this->workOrder->code);
+    }
+
+    public function test_confirmed_page_rejects_invalid_signature_after_approve(): void
+    {
+        $this->workOrder->update(['status' => WorkOrderStatusEnum::Approved->value]);
+
+        $response = $this->get("/presupuesto/{$this->workOrder->id}/aprobado?expires=9999999999&signature=bad");
+
+        $response->assertStatus(403);
+        $response->assertDontSee($this->workOrder->code);
+    }
+
+    public function test_confirmed_page_rejects_invalid_signature_after_reject(): void
+    {
+        $this->workOrder->update(['status' => WorkOrderStatusEnum::Rejected->value]);
+
+        $response = $this->get("/presupuesto/{$this->workOrder->id}/rechazado?expires=9999999999&signature=bad");
+
+        $response->assertStatus(403);
+        $response->assertDontSee($this->workOrder->code);
+    }
+
+    public function test_expired_confirmation_signature_rejected(): void
+    {
+        $this->workOrder->update(['status' => WorkOrderStatusEnum::Approved->value]);
+
+        $approvedUrl = URL::temporarySignedRoute(
+            'quote.approval.approved',
+            now()->subMinute(),
+            ['workOrder' => $this->workOrder->id]
+        );
+        $this->get($approvedUrl)->assertStatus(403);
+
+        $this->workOrder->update(['status' => WorkOrderStatusEnum::Rejected->value]);
+
+        $rejectedUrl = URL::temporarySignedRoute(
+            'quote.approval.rejected',
+            now()->subMinute(),
+            ['workOrder' => $this->workOrder->id]
+        );
+        $this->get($rejectedUrl)->assertStatus(403);
+    }
+
+    public function test_legitimate_flow_approve_shows_confirmed_page(): void
+    {
+        $this->workOrder->update(['status' => WorkOrderStatusEnum::WaitingApproval->value]);
+
+        $this->get($this->generateApprovalUrl())->assertStatus(200);
+
+        $approveUrl = URL::temporarySignedRoute(
+            'quote.approval.approve',
+            now()->addDays(7),
+            ['workOrder' => $this->workOrder->id]
+        );
+
+        $response = $this->post($approveUrl);
+
+        $response->assertRedirect();
+
+        $redirect = $response->headers->get('Location');
+        $this->assertIsString($redirect);
+        $this->assertStringContainsString('signature=', $redirect);
+
+        $confirmed = $this->get($redirect);
+        $confirmed->assertStatus(200);
+        $confirmed->assertSee($this->workOrder->code);
+    }
+
+    public function test_legitimate_flow_reject_shows_confirmed_page_with_reason(): void
+    {
+        $this->workOrder->update(['status' => WorkOrderStatusEnum::WaitingApproval->value]);
+
+        $this->get($this->generateApprovalUrl())->assertStatus(200);
+
+        $rejectUrl = URL::temporarySignedRoute(
+            'quote.approval.reject',
+            now()->addDays(7),
+            ['workOrder' => $this->workOrder->id]
+        );
+
+        $reason = 'El presupuesto supera mi capacidad de pago actual';
+        $response = $this->post($rejectUrl, ['reason' => $reason]);
+
+        $response->assertRedirect();
+
+        $redirect = $response->headers->get('Location');
+        $this->assertIsString($redirect);
+        $this->assertStringContainsString('signature=', $redirect);
+
+        $confirmed = $this->get($redirect);
+        $confirmed->assertStatus(200);
+        $confirmed->assertSee($this->workOrder->code);
+        $confirmed->assertSee($reason);
+    }
+
+    public function test_unsigned_url_with_foreign_tenant_uuid_returns_404_and_no_data(): void
+    {
+        $foreignTenant = Tenant::factory()->create();
+
+        app(TenantManager::class)->setTenantContext($foreignTenant->id);
+        $foreignWorkOrder = WorkOrder::factory()->create([
+            'tenant_id' => $foreignTenant->id,
+            'status' => WorkOrderStatusEnum::Approved->value,
+        ]);
+        app(TenantManager::class)->setTenantContext($this->tenant->id);
+
+        $response = $this->get("/presupuesto/{$foreignWorkOrder->id}/aprobado");
+
+        // El route binding con el global scope de tenant resuelve antes que el
+        // middleware `signed`, así que un UUID ajeno al tenant activo responde
+        // 404 (igual que uno inexistente) y no 403. No es prueba de aislamiento
+        // entre tenants: solo confirma que no se muestran datos.
+        $response->assertStatus(404);
+        $response->assertDontSee($this->workOrder->code);
+        $response->assertDontSee($foreignWorkOrder->code);
+    }
+
     private function generateApprovalUrl(): string
     {
         return URL::temporarySignedRoute(

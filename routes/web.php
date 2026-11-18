@@ -54,7 +54,9 @@ Route::name('quote.approval.')
             ->name('reject')
             ->middleware('signed');
         Route::get('/presupuesto/{workOrder}/aprobado', [QuoteApprovalController::class, 'approved'])
-            ->name('approved');
+            ->name('approved')
+            ->middleware('signed');
         Route::get('/presupuesto/{workOrder}/rechazado', [QuoteApprovalController::class, 'rejected'])
-            ->name('rejected');
+            ->name('rejected')
+            ->middleware('signed');
     });

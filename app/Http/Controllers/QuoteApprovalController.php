@@ -8,6 +8,7 @@ use App\Enums\WorkOrderStatusEnum;
 use App\Modules\Talleres\Models\WorkOrder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\URL;
 use Illuminate\View\View;
 
 class QuoteApprovalController extends Controller
@@ -43,7 +44,11 @@ class QuoteApprovalController extends Controller
             'approval_channel' => 'web',
         ]);
 
-        return redirect()->route('quote.approval.approved', ['workOrder' => $workOrder]);
+        return redirect()->to(URL::temporarySignedRoute(
+            'quote.approval.approved',
+            now()->addMinutes(10),
+            ['workOrder' => $workOrder],
+        ));
     }
 
     public function reject(Request $request, WorkOrder $workOrder): RedirectResponse
@@ -64,7 +69,11 @@ class QuoteApprovalController extends Controller
             ]),
         ]);
 
-        return redirect()->route('quote.approval.rejected', ['workOrder' => $workOrder]);
+        return redirect()->to(URL::temporarySignedRoute(
+            'quote.approval.rejected',
+            now()->addMinutes(10),
+            ['workOrder' => $workOrder],
+        ));
     }
 
     public function approved(WorkOrder $workOrder): View
