@@ -11,14 +11,16 @@ use App\Modules\Talleres\Models\ClientVehicle;
 use App\Modules\Talleres\Models\ServiceCatalog;
 use App\Modules\Talleres\Models\WorkOrder;
 use App\Modules\Talleres\Models\WorkOrderItem;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
+use App\Services\TenantManager;
+use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\Hash;
 use Laravel\Dusk\Browser;
 use Tests\DuskTestCase;
 
 class WorkOrderE2ETest extends DuskTestCase
 {
-    use DatabaseMigrations;
+    use DatabaseTruncation;
 
     public function test_user_can_create_work_order_via_wizard(): void
     {
@@ -26,10 +28,7 @@ class WorkOrderE2ETest extends DuskTestCase
             'onboarding_completed' => true,
         ]);
 
-        $user = User::factory()->for($tenant)->create([
-            'email' => 'admin@test.com',
-            'password' => Hash::make('password'),
-        ]);
+        $user = $this->createAuthorizedTenantUser($tenant);
 
         ClientVehicle::factory()->for($tenant)->create([
             'brand' => 'Toyota',
@@ -41,12 +40,13 @@ class WorkOrderE2ETest extends DuskTestCase
             $browser->loginAs($user)
                 ->visit('/admin/'.$tenant->slug.'/work-orders/create')
                 ->waitForText('Recepción')
-                ->press('Next')
+                ->type('textarea[wire\\:model="data.client_report"]', 'Mantenimiento preventivo')
+                ->press('Siguiente')
                 ->waitForText('Diagnóstico')
-                ->type('data.title', 'Mantenimiento preventivo')
-                ->press('Next')
+                ->type('input[wire\\:model="data.title"]', 'Mantenimiento preventivo')
+                ->press('Siguiente')
                 ->waitForText('Cierre')
-                ->press('Create')
+                ->press('Crear')
                 ->waitForLocation('/admin/'.$tenant->slug.'/work-orders', 10)
                 ->assertSee('Mantenimiento preventivo');
         });
@@ -58,10 +58,7 @@ class WorkOrderE2ETest extends DuskTestCase
             'onboarding_completed' => true,
         ]);
 
-        $user = User::factory()->for($tenant)->create([
-            'email' => 'admin@test.com',
-            'password' => Hash::make('password'),
-        ]);
+        $user = $this->createAuthorizedTenantUser($tenant);
 
         $clientVehicle = ClientVehicle::factory()->for($tenant)->create();
 
@@ -78,10 +75,10 @@ class WorkOrderE2ETest extends DuskTestCase
         $this->browse(function (Browser $browser) use ($tenant, $workOrder, $user) {
             $browser->loginAs($user)
                 ->visit("/admin/{$tenant->slug}/work-orders/{$workOrder->id}/edit")
-                ->waitForText('Cambio de frenos')
-                ->select('data.status', 'diagnosing')
-                ->press('Save')
-                ->waitForText('Saved');
+                ->assertInputValue('input[wire\\:model="data.title"]', 'Cambio de frenos')
+                ->select('select[wire\\:model="data.status"]', 'diagnosing')
+                ->press('Guardar cambios')
+                ->waitForText('Guardado');
         });
     }
 
@@ -91,10 +88,7 @@ class WorkOrderE2ETest extends DuskTestCase
             'onboarding_completed' => true,
         ]);
 
-        $user = User::factory()->for($tenant)->create([
-            'email' => 'admin@test.com',
-            'password' => Hash::make('password'),
-        ]);
+        $user = $this->createAuthorizedTenantUser($tenant);
 
         $clientVehicle = ClientVehicle::factory()->for($tenant)->create();
 
@@ -124,10 +118,23 @@ class WorkOrderE2ETest extends DuskTestCase
         $this->browse(function (Browser $browser) use ($tenant, $workOrder, $user) {
             $browser->loginAs($user)
                 ->visit("/admin/{$tenant->slug}/work-orders/{$workOrder->id}/edit")
-                ->waitForText('WO con servicio')
-                ->clickLink('Items')
-                ->waitForText('Cambio de aceite')
+                ->assertInputValue('input[wire\\:model="data.title"]', 'WO con servicio')
                 ->assertSee('Cambio de aceite');
         });
+    }
+
+    private function createAuthorizedTenantUser(Tenant $tenant): User
+    {
+        app(TenantManager::class)->setTenantContext($tenant->id);
+        $this->seed(RolePermissionSeeder::class);
+
+        $user = User::factory()->for($tenant)->create([
+            'email' => 'admin@test.com',
+            'password' => Hash::make('password'),
+        ]);
+
+        $user->assignRole('owner');
+
+        return $user;
     }
 }
