@@ -2,7 +2,7 @@
 
 <div>
 <style>
-    .pos-kiosk { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; background: #030712; color: #fff; overflow: hidden; font-family: 'Inter', system-ui, sans-serif; }
+    .pos-kiosk { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; background: #0a0f1a; color: #fff; overflow: hidden; font-family: 'Inter', system-ui, sans-serif; }
     .pos-kiosk * { box-sizing: border-box; margin: 0; padding: 0; }
     .pos-topbar { display: flex; align-items: center; justify-content: space-between; padding: 12px 24px; background: #111827; border-bottom: 1px solid #1f2937; flex-shrink: 0; }
     .pos-topbar h1 { font-size: 18px; font-weight: 700; letter-spacing: 0.05em; }
@@ -25,12 +25,13 @@
     .pos-catalog-header span { font-size: 11px; color: #6b7280; }
     .pos-items { flex: 1; overflow-y: auto; padding: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; align-content: start; }
     .pos-item { background: #111827; border: 1px solid #1f2937; border-radius: 8px; padding: 12px; cursor: pointer; transition: all 0.15s; text-align: left; }
-    .pos-item:hover { border-color: rgba(245,158,11,0.5); background: #1f2937; }
+    .pos-item:hover { border-color: rgba(245,158,11,0.5); background: #1f2937; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
     .pos-item .item-header { display: flex; justify-content: space-between; margin-bottom: 8px; }
     .pos-item .sku { font-size: 10px; padding: 2px 6px; background: #1f2937; border: 1px solid #374151; border-radius: 4px; color: #9ca3af; }
     .pos-item .stock { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; }
-    .pos-item .stock-ok { background: rgba(16,185,129,0.2); color: #34d399; }
-    .pos-item .stock-low { background: rgba(239,68,68,0.2); color: #f87171; }
+    .pos-item .stock-ok { background: rgba(16, 185, 129, 0.15); color: #10b981; }
+    .pos-item .stock-low { background: rgba(245, 158, 11, 0.15); color: #f59e0b; }
+    .pos-item .stock-out { background: rgba(239, 68, 68, 0.15); color: #ef4444; }
     .pos-item .name { font-size: 14px; font-weight: 600; color: #fff; margin-bottom: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .pos-item .price { font-size: 18px; font-weight: 700; color: #f59e0b; margin-top: 12px; }
     .pos-item .unit { font-size: 10px; color: #6b7280; text-transform: uppercase; }
@@ -44,7 +45,7 @@
     .pos-cart-item .item-sku { font-size: 10px; color: #6b7280; }
     .pos-cart-item .item-controls { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
     .pos-qty-btn { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 6px; background: #1f2937; color: #9ca3af; border: none; cursor: pointer; font-size: 14px; font-weight: 700; }
-    .pos-qty-btn:hover { background: #374151; color: #fff; }
+    .pos-qty-btn:hover { background: #374151; color: #fff; transform: scale(1.1); }
     .pos-qty { width: 32px; text-align: center; font-size: 14px; font-weight: 600; color: #fff; }
     .pos-item-total { font-size: 14px; font-weight: 700; color: #f59e0b; }
     .pos-ticket-footer { border-top: 1px solid #1f2937; padding: 16px; flex-shrink: 0; }
@@ -73,8 +74,8 @@
     .pos-cash-input input { width: 100%; padding: 16px 16px 16px 40px; background: #1f2937; border: 1px solid #374151; border-radius: 12px; font-size: 30px; font-weight: 700; color: #fff; text-align: right; outline: none; }
     .pos-cash-input input:focus { border-color: #f59e0b; }
     .pos-quick-amounts { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 6px; margin-top: 8px; }
-    .pos-quick-btn { padding: 8px; border-radius: 8px; font-size: 12px; font-weight: 600; background: #1f2937; color: #d1d5db; border: none; cursor: pointer; }
-    .pos-quick-btn:hover { background: #374151; }
+    .pos-quick-btn { padding: 8px; border-radius: 8px; font-size: 12px; font-weight: 600; background: #1f2937; color: #d1d5db; border: none; cursor: pointer; transition: all 0.15s, transform 0.1s; }
+    .pos-quick-btn:hover { background: #374151; transform: scale(1.05); }
     .pos-change { margin-top: 16px; padding: 12px; background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.3); border-radius: 12px; text-align: center; }
     .pos-change .label { font-size: 12px; color: #34d399; margin-bottom: 4px; }
     .pos-change .amount { font-size: 24px; font-weight: 700; color: #34d399; }
@@ -143,10 +144,13 @@
             </div>
             <div class="pos-items">
                 @forelse($this->items as $item)
+                    @php
+                        $stockStatus = $this->getStockStatusClass($item);
+                    @endphp
                     <button wire:click="addItem('{{ $item->id }}')" class="pos-item">
                         <div class="item-header">
                             <span class="sku">{{ $item->sku }}</span>
-                            <span class="stock {{ $item->stock > $item->min_stock ? 'stock-ok' : 'stock-low' }}">{{ $item->stock }}</span>
+                            <span class="stock {{ $stockStatus }}">{{ $item->stock }}</span>
                         </div>
                         <div class="name">{{ $item->name }}</div>
                         <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:12px;">
@@ -156,7 +160,8 @@
                     </button>
                 @empty
                     <div class="pos-empty">
-                        <p>No se encontraron artículos</p>
+                        <div class="icon">🛒</div>
+                        <p class="mb-8 text-gray-400">No se encontraron artículos</p>
                     </div>
                 @endforelse
             </div>
@@ -273,13 +278,11 @@
                                 <span class="prefix">$</span>
                                 <input type="number" wire:model.live="amountReceived" min="0" step="100" autofocus />
                             </div>
-                            @php
-                                $total = $this->cartSubtotal;
-                                $amounts = array_unique([$total, ceil($total/1000)*1000, ceil($total/5000)*5000, ceil($total/10000)*10000]);
-                            @endphp
                             <div class="pos-quick-amounts">
-                                @foreach(array_slice($amounts, 0, 4) as $amt)
-                                    <button wire:click="set('amountReceived', {{ $amt }})" class="pos-quick-btn">${{ number_format($amt, 0, ',', '.') }}</button>
+                                @foreach($this->quickAmounts as $amt)
+                                    @if($amt > $this->cartSubtotal || $loop->first)
+                                        <button wire:click="set('amountReceived', {{ $amt }})" class="pos-quick-btn">${{ number_format($amt, 0, ',', '.') }}</button>
+                                    @endif
                                 @endforeach
                             </div>
                             @if($this->change > 0)

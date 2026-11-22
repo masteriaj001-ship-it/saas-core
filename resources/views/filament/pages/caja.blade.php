@@ -36,12 +36,18 @@
                 <div>
                     <label class="mb-1 block text-sm font-medium text-blue-800 dark:text-blue-200">{{ __('Monto Inicial') }}</label>
                     <input type="number" wire:model="initialAmount" min="0" step="100" required class="w-full rounded-lg border border-blue-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-blue-700 dark:bg-gray-700 dark:text-white" placeholder="0" />
+                    @error('initialAmount')
+                        <p class="mt-1 text-sm text-red-600 dark:text-red-400">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 @if(auth()->user()?->hasRole(['admin', 'owner']))
                     <div>
                         <label class="mb-1 block text-sm font-medium text-blue-800 dark:text-blue-200">{{ __('Notas') }}</label>
                         <textarea wire:model="openNotes" rows="2" class="w-full rounded-lg border border-blue-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-blue-700 dark:bg-gray-700 dark:text-white" placeholder="{{ __('Observaciones de apertura...') }}"></textarea>
+                        @error('openNotes')
+                            <p class="mt-1 text-sm text-red-600 dark:text-red-400">{{ $message }}</p>
+                        @enderror
                     </div>
                 @endif
 
@@ -57,6 +63,14 @@
 
     {{-- Shift open: dashboard --}}
     @if($currentShift && $cards)
+        {{-- Quick Actions Bar --}}
+        <div class="flex items-center justify-end gap-2">
+            <button onclick="window.location.href='{{ route('filament.admin.pages.pos', ['tenant' => \Filament\Facades\Filament::getTenant()?->slug]) }}'" class="inline-flex items-center gap-2 rounded-lg bg-orange-100 px-3 py-1.5 text-sm font-medium text-orange-700 hover:bg-orange-200 dark:bg-orange-900/30 dark:text-orange-300 dark:hover:bg-orange-900/50 transition-colors">
+                <x-filament::icon :icon="\Filament\Support\Icons\Heroicon::OutlinedShoppingCart" class="h-4 w-4" />
+                {{ __('Ir a POS') }}
+            </button>
+        </div>
+
         {{-- Summary Cards --}}
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {{-- Ventas Totales --}}
@@ -136,11 +150,17 @@
                 <form wire:submit="recordExpense" class="space-y-4">
                     <div>
                         <label class="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">{{ __('Descripción') }}</label>
-                        <input type="text" wire:model="expenseDescription" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white" placeholder="{{ __('Ej: Compra de insumos') }}" />
+                        <input type="text" wire:model="expenseDescription" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white" placeholder="{{ __('Ej: Compra de insumos') }}" required />
+                        @error('expenseDescription')
+                            <p class="mt-1 text-sm text-red-600 dark:text-red-400">{{ $message }}</p>
+                        @enderror
                     </div>
                     <div>
                         <label class="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">{{ __('Monto') }}</label>
-                        <input type="number" wire:model="expenseAmount" min="0" step="100" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white" placeholder="0" />
+                        <input type="number" wire:model="expenseAmount" min="0" step="100" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white" placeholder="0" required />
+                        @error('expenseAmount')
+                            <p class="mt-1 text-sm text-red-600 dark:text-red-400">{{ $message }}</p>
+                        @enderror
                     </div>
                     <button type="submit" class="w-full rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-red-500 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900">
                         {{ __('Registrar Gasto') }}
@@ -154,7 +174,10 @@
                 <form wire:submit="closeShift" class="space-y-4">
                     <div>
                         <label class="mb-1 block text-sm font-medium text-yellow-800 dark:text-yellow-200">{{ __('Efectivo Contado Físicamente') }}</label>
-                        <input type="number" wire:model.live="actualCash" wire:change="calculateDifference" min="0" step="100" class="w-full rounded-lg border border-yellow-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-yellow-500 focus:outline-none focus:ring-1 focus:ring-yellow-500 dark:border-yellow-700 dark:bg-gray-700 dark:text-white" placeholder="0" />
+                        <input type="number" wire:model.live="actualCash" wire:change="calculateDifference" min="0" step="100" class="w-full rounded-lg border border-yellow-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-yellow-500 focus:outline-none focus:ring-1 focus:ring-yellow-500 dark:border-yellow-700 dark:bg-gray-700 dark:text-white" placeholder="0" required />
+                        @error('actualCash')
+                            <p class="mt-1 text-sm text-red-600 dark:text-red-400">{{ $message }}</p>
+                        @enderror
                     </div>
 
                     @if($difference !== null)
@@ -168,6 +191,9 @@
                     <div>
                         <label class="mb-1 block text-sm font-medium text-yellow-800 dark:text-yellow-200">{{ __('Notas') }}</label>
                         <textarea wire:model="closeNotes" rows="2" class="w-full rounded-lg border border-yellow-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-yellow-500 focus:outline-none focus:ring-1 focus:ring-yellow-500 dark:border-yellow-700 dark:bg-gray-700 dark:text-white" placeholder="{{ __('Observaciones del cierre...') }}"></textarea>
+                        @error('closeNotes')
+                            <p class="mt-1 text-sm text-red-600 dark:text-red-400">{{ $message }}</p>
+                        @enderror
                     </div>
 
                     <button type="submit" class="w-full rounded-lg bg-yellow-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-yellow-500 focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900">
@@ -231,6 +257,19 @@
                         </tbody>
                     </table>
                 </div>
+            </div>
+        @else
+            {{-- Empty State --}}
+            <div class="rounded-xl border border-gray-200 bg-white p-12 text-center shadow-sm dark:border-gray-600 dark:bg-gray-800/80">
+                <div class="text-4xl mb-4">📋</div>
+                <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-2">{{ __('Sin movimientos registrados') }}</h3>
+                <p class="text-gray-500 dark:text-gray-400 mb-4">
+                    {{ __('Comienza abriendo un turno y registra tus primeras ventas o gastos.') }}
+                </p>
+                <a href="{{ route('filament.admin.pages.pos', ['tenant' => \Filament\Facades\Filament::getTenant()?->slug]) }}" class="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900">
+                    <x-filament::icon :icon="\Filament\Support\Icons\Heroicon::OutlinedShoppingCart" class="h-4 w-4" />
+                    {{ __('Ir a POS') }}
+                </a>
             </div>
         @endif
     @endif

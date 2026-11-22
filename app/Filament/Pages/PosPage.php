@@ -58,6 +58,26 @@ class PosPage extends Page
 
     public ?string $lastInvoiceId = null;
 
+    public function getQuickAmountsProperty(): array
+    {
+        // Default quick amounts - could be moved to tenant settings
+        return [10000, 20000, 50000, 100000, 200000, 500000];
+    }
+
+    public function getCartSubtotalProperty(): float
+    {
+        return round(collect($this->cart)->sum(fn ($item) => $item['subtotal']), 2);
+    }
+
+    public function getChangeProperty(): float
+    {
+        if ($this->paymentMethod !== 'cash' || $this->amountReceived <= 0) {
+            return 0;
+        }
+
+        return round(max(0, $this->amountReceived - $this->getCartSubtotalProperty()), 2);
+    }
+
     public function mount(): void
     {
         $this->amountReceived = 0;
@@ -175,6 +195,28 @@ class PosPage extends Page
         return $categories;
     }
 
+    /**
+     * Get dynamic stock status class based on threshold percentages.
+     * - ok (green): stock >= 100% of min_stock
+     * - low (amber): 25% <= stock < 100% of min_stock
+     * - out (red): stock < 25% of min_stock or stock == 0
+     */
+    public function getStockStatusClass(Item $item): string
+    {
+        if ($item->stock <= 0) {
+            return 'stock-out';
+        }
+
+        $minStock = max($item->min_stock, 1);
+        $ratio = $item->stock / $minStock;
+
+        return match (true) {
+            $ratio >= 1.0 => 'stock-ok',      // >= 100% of minimum
+            $ratio >= 0.25 => 'stock-low',    // 25-99% of minimum
+            default => 'stock-out',            // < 25% of minimum
+        };
+    }
+
     public function addItem(string $itemId): void
     {
         $item = Item::findOrFail($itemId);
@@ -259,20 +301,6 @@ class PosPage extends Page
         $this->cart[$index]['quantity'] = $quantity;
         $this->cart[$index]['subtotal'] = round($quantity * $this->cart[$index]['price'], 2);
         $this->amountReceived = $this->getCartSubtotalProperty();
-    }
-
-    public function getCartSubtotalProperty(): float
-    {
-        return round(collect($this->cart)->sum('subtotal'), 2);
-    }
-
-    public function getChangeProperty(): float
-    {
-        if ($this->paymentMethod !== 'cash' || $this->amountReceived <= 0) {
-            return 0;
-        }
-
-        return round(max(0, $this->amountReceived - $this->getCartSubtotalProperty()), 2);
     }
 
     public function setPaymentMethod(string $method): void
