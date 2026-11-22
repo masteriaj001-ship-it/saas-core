@@ -9,6 +9,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Modules\Facturacion\Models\Invoice;
 use App\Services\TenantManager;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -28,6 +29,7 @@ class PosPrintTest extends TestCase
 
         $this->tenant = Tenant::factory()->create([
             'settings' => [
+                'timezone' => 'America/Bogota',
                 'pos_hardware' => [
                     'printer_driver' => 'window_print',
                 ],
@@ -50,7 +52,7 @@ class PosPrintTest extends TestCase
             'subtotal' => 1000.00,
             'tax_total' => 190.00,
             'grand_total' => 1190.00,
-            'issued_at' => now(),
+            'issued_at' => Carbon::parse('2026-11-21 01:15:27', 'UTC'),
         ]);
     }
 
@@ -61,6 +63,13 @@ class PosPrintTest extends TestCase
         ]);
 
         $response->assertStatus(200);
+    }
+
+    public function test_pos_ticket_shows_invoice_time_in_tenant_timezone(): void
+    {
+        $this->get(route('invoices.ticket', $this->invoice))
+            ->assertOk()
+            ->assertSee('20/11/2026 20:15');
     }
 
     public function test_print_endpoint_returns_404_for_other_tenant(): void
