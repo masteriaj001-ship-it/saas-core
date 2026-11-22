@@ -1,0 +1,172 @@
+services:
+    laravel.test:
+        build:
+            context: './vendor/laravel/sail/runtimes/8.5'
+            dockerfile: Dockerfile
+            args:
+                WWWGROUP: '${WWWGROUP:-1000}'
+        image: 'sail-8.5/app'
+        extra_hosts:
+            - 'host.docker.internal:host-gateway'
+        ports:
+            - '127.0.0.1:8086:80'
+            - '127.0.0.1:5174:5173'
+        environment:
+            WWWUSER: '${WWWUSER:-1000}'
+            LARAVEL_SAIL: 1
+            APP_ENV: local
+            APP_DEBUG: 'false'
+            APP_URL: 'http://localhost:8086'
+            SUPERVISOR_PHP_COMMAND: '/usr/bin/php -d variables_order=EGPCS /var/www/html/artisan serve --host=0.0.0.0 --port=80 --no-reload'
+            DB_CONNECTION: pgsql
+            DB_HOST: pgsql
+            DB_PORT: 5432
+            DB_DATABASE: saas_core_demo
+            DB_USERNAME: sail
+            DB_PASSWORD: secret
+            CACHE_STORE: redis
+            QUEUE_CONNECTION: redis
+            SESSION_DRIVER: redis
+            REDIS_CLIENT: phpredis
+            REDIS_HOST: redis
+            REDIS_PORT: 6379
+            FILESYSTEM_DISK: minio
+            MINIO_KEY: sail
+            MINIO_SECRET: password
+            MINIO_REGION: us-east-1
+            MINIO_BUCKET: proyect-dashboard
+            MINIO_ENDPOINT: 'http://rustfs:9000'
+            MINIO_URL: 'http://localhost:9002'
+            MAIL_MAILER: log
+            DUSK_DRIVER_URL: 'http://selenium:4444'
+            XDEBUG_MODE: '${SAIL_XDEBUG_MODE:-off}'
+            XDEBUG_CONFIG: '${SAIL_XDEBUG_CONFIG:-client_host=host.docker.internal}'
+            IGNITION_LOCAL_SITES_PATH: '${PWD}'
+        volumes:
+            - '.:/var/www/html'
+            - './docker/php-security.ini:/etc/php/8.5/cli/conf.d/zz-security.ini:ro'
+        networks:
+            - demo
+        depends_on:
+            pgsql:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
+            rustfs:
+                condition: service_healthy
+
+    queue-worker:
+        build:
+            context: './vendor/laravel/sail/runtimes/8.5'
+            dockerfile: Dockerfile
+            args:
+                WWWGROUP: '${WWWGROUP:-1000}'
+        image: 'sail-8.5/app'
+        command: 'php artisan queue:work --tries=1 --timeout=0'
+        environment:
+            WWWUSER: '${WWWUSER:-1000}'
+            LARAVEL_SAIL: 1
+            APP_ENV: local
+            APP_DEBUG: 'false'
+            DB_CONNECTION: pgsql
+            DB_HOST: pgsql
+            DB_PORT: 5432
+            DB_DATABASE: saas_core_demo
+            DB_USERNAME: sail
+            DB_PASSWORD: secret
+            CACHE_STORE: redis
+            QUEUE_CONNECTION: redis
+            SESSION_DRIVER: redis
+            REDIS_CLIENT: phpredis
+            REDIS_HOST: redis
+            REDIS_PORT: 6379
+            FILESYSTEM_DISK: minio
+            MINIO_KEY: sail
+            MINIO_SECRET: password
+            MINIO_REGION: us-east-1
+            MINIO_BUCKET: proyect-dashboard
+            MINIO_ENDPOINT: 'http://rustfs:9000'
+            MINIO_URL: 'http://localhost:9002'
+            MAIL_MAILER: log
+        volumes:
+            - '.:/var/www/html'
+            - './docker/php-security.ini:/etc/php/8.5/cli/conf.d/zz-security.ini:ro'
+        networks:
+            - demo
+        depends_on:
+            pgsql:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
+
+    pgsql:
+        image: 'postgres:18-alpine'
+        ports:
+            - '127.0.0.1:5434:5432'
+        environment:
+            PGPASSWORD: secret
+            POSTGRES_DB: saas_core_demo
+            POSTGRES_USER: sail
+            POSTGRES_PASSWORD: secret
+        volumes:
+            - 'demo-pgsql:/var/lib/postgresql'
+            - './vendor/laravel/sail/database/pgsql/create-testing-database.sql:/docker-entrypoint-initdb.d/10-create-testing-database.sql'
+        networks:
+            - demo
+        healthcheck:
+            test: ['CMD', 'pg_isready', '-q', '-d', 'saas_core_demo', '-U', 'sail']
+            retries: 5
+            timeout: 5s
+
+    redis:
+        image: 'redis:alpine'
+        ports:
+            - '127.0.0.1:6380:6379'
+        volumes:
+            - 'demo-redis:/data'
+        networks:
+            - demo
+        healthcheck:
+            test: ['CMD', 'redis-cli', 'ping']
+            retries: 5
+            timeout: 5s
+
+    selenium:
+        image: selenium/standalone-chromium
+        ports:
+            - '127.0.0.1:4445:4444'
+        volumes:
+            - '/dev/shm:/dev/shm'
+        networks:
+            - demo
+
+    rustfs:
+        image: 'rustfs/rustfs:1.0.5'
+        ports:
+            - '127.0.0.1:9002:9000'
+            - '127.0.0.1:8902:9001'
+        environment:
+            RUSTFS_VOLUMES: /data
+            RUSTFS_ADDRESS: ':9000'
+            RUSTFS_CONSOLE_ADDRESS: ':9001'
+            RUSTFS_CONSOLE_ENABLE: 'true'
+            RUSTFS_ACCESS_KEY: sail
+            RUSTFS_SECRET_KEY: password
+            RUSTFS_OBS_LOGGER_LEVEL: error
+        volumes:
+            - 'demo-rustfs:/data'
+        networks:
+            - demo
+        healthcheck:
+            test: ['CMD', 'curl', '-fsS', 'http://localhost:9000/health']
+            retries: 10
+            timeout: 5s
+
+networks:
+    demo:
+        driver: bridge
+
+volumes:
+    demo-pgsql:
+    demo-redis:
+    demo-rustfs:
