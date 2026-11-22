@@ -66,13 +66,14 @@ class InvoiceCreationService
         $payment = $data['payment'] ?? null;
 
         $invoice = Invoice::create([
+            'contact_id' => $data['contact_id'] ?? null,
             'document_type' => $documentType,
             'prefix' => $isPos ? 'POS' : 'FE',
             'sequence' => $isPos ? null : $sequence,
             'pos_sequence' => $isPos ? $sequence : null,
             'document_number' => $documentNumber,
             'status' => $payment !== null ? InvoiceStatusEnum::Paid->value : InvoiceStatusEnum::Draft->value,
-            'issued_at' => now(),
+            'issued_at' => now('UTC'),
             'subtotal' => $subtotal,
             'discount_total' => 0,
             'tax_total' => $taxTotal,

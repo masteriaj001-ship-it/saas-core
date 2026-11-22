@@ -15,12 +15,18 @@ enum InvoiceStatusEnum: string implements HasColor, HasLabel
     case Confirmed = 'confirmed';
     case Cancelled = 'cancelled';
 
+    public function isIssued(): bool
+    {
+        return in_array($this, [self::Issued, self::Paid, self::Confirmed], true);
+    }
+
     public function getLabel(): string
     {
         return match ($this) {
             self::Draft => __('Borrador'),
             self::Issued => __('Emitida'),
             self::Paid => __('Pagada'),
+            self::Confirmed => __('Confirmada'),
             self::Cancelled => __('Anulada'),
         };
     }
@@ -31,6 +37,7 @@ enum InvoiceStatusEnum: string implements HasColor, HasLabel
             self::Draft => 'gray',
             self::Issued => 'info',
             self::Paid => 'success',
+            self::Confirmed => 'success',
             self::Cancelled => 'danger',
         };
     }

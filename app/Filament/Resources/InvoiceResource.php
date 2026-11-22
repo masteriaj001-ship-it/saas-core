@@ -15,6 +15,7 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -28,6 +29,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 class InvoiceResource extends Resource
 {
@@ -98,9 +100,17 @@ class InvoiceResource extends Resource
                             ->nullable(),
                         DateTimePicker::make('issued_at')
                             ->label(__('Fecha de emisión'))
+                            ->timezone(fn (?Invoice $record): string => $record?->exists
+                                ? $record->issuedTimezone()
+                                : (Filament::getTenant()?->timezone() ?? config('app.timezone')))
+                            ->displayFormat('d/m/Y H:i:s')
                             ->default(now()),
                         DateTimePicker::make('due_at')
-                            ->label(__('Fecha de vencimiento')),
+                            ->label(__('Fecha de vencimiento'))
+                            ->timezone(fn (?Invoice $record): string => $record?->exists
+                                ? $record->issuedTimezone()
+                                : (Filament::getTenant()?->timezone() ?? config('app.timezone')))
+                            ->displayFormat('d/m/Y H:i:s'),
                     ]),
                 Section::make(__('Ítems'))
                     ->schema([
@@ -217,7 +227,12 @@ class InvoiceResource extends Resource
                     ->sortable(),
                 TextColumn::make('issued_at')
                     ->label(__('Emitida'))
-                    ->dateTime()
+                    ->dateTime(
+                        'd/m/Y H:i:s',
+                        fn (?Model $relatedRecord): string => $relatedRecord instanceof Invoice
+                            ? $relatedRecord->issuedTimezone()
+                            : config('app.timezone'),
+                    )
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('created_at')

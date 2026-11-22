@@ -134,8 +134,8 @@
                 <td style="width: 50%; text-align: right;">
                     <div class="document-number">{{ $invoice->document_number }}</div>
                     <p style="margin: 2px 0; font-size: 9pt;">
-                        Fecha: {{ $invoice->issued_at?->format('d/m/Y') ?? now()->format('d/m/Y') }}<br>
-                        Vence: {{ $invoice->due_at?->format('d/m/Y') ?? '—' }}
+                        Fecha: {{ $invoice->issuedAtInTimezone()?->format('d/m/Y') ?? now()->setTimezone($invoice->issuedTimezone())->format('d/m/Y') }}<br>
+                        Vence: {{ $invoice->due_at?->copy()->setTimezone($invoice->issuedTimezone())->format('d/m/Y') ?? '—' }}
                     </p>
                 </td>
             </tr>
@@ -229,7 +229,7 @@
     @endif
 
     <div class="footer">
-        Documento generado electrónicamente — {{ $invoice->document_number }} — {{ now()->format('d/m/Y H:i') }}
+        Documento generado electrónicamente — {{ $invoice->document_number }} — {{ now()->setTimezone($invoice->issuedTimezone())->format('d/m/Y H:i') }}
     </div>
 </body>
 </html>

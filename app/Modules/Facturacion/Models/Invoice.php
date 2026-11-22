@@ -8,12 +8,14 @@ use App\Enums\InvoiceDocumentTypeEnum;
 use App\Enums\InvoiceStatusEnum;
 use App\Enums\PaymentMethodEnum;
 use App\Models\Contact;
+use App\Models\Tenant;
 use App\Models\TenantModel;
 use App\Modules\Talleres\Models\WorkOrder;
 use Database\Factories\InvoiceFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 class Invoice extends TenantModel
 {
@@ -59,6 +61,22 @@ class Invoice extends TenantModel
             'tax_total' => 'decimal:2',
             'grand_total' => 'decimal:2',
         ]);
+    }
+
+    public function issuedTimezone(): string
+    {
+        $issuedTimezone = $this->getAttribute('issued_timezone');
+
+        if (Tenant::isValidTimezone($issuedTimezone)) {
+            return $issuedTimezone;
+        }
+
+        return $this->tenant?->timezone() ?? 'UTC';
+    }
+
+    public function issuedAtInTimezone(): ?Carbon
+    {
+        return $this->issued_at?->copy()->setTimezone($this->issuedTimezone());
     }
 
     public function workOrder(): BelongsTo

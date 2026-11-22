@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Enums\InvoiceDocumentTypeEnum;
 use App\Models\Concerns\Auditable;
 use App\Modules\Plataforma\Models\Subscription;
+use DateTimeZone;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -72,6 +73,29 @@ class Tenant extends Model
                     ->orWhere('expires_at', '>', now());
             })
             ->exists();
+    }
+
+    public function timezone(): string
+    {
+        return self::resolveTimezone($this->settings['timezone'] ?? null);
+    }
+
+    public static function resolveTimezone(mixed $timezone): string
+    {
+        if (self::isValidTimezone($timezone)) {
+            return $timezone;
+        }
+
+        return 'UTC';
+    }
+
+    public static function isValidTimezone(mixed $timezone): bool
+    {
+        return is_string($timezone)
+            && (
+                $timezone === 'UTC'
+                || in_array($timezone, DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true)
+            );
     }
 
     public function scopeActive(Builder $query): Builder
