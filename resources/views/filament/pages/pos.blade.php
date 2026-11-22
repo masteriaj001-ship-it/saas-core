@@ -173,6 +173,30 @@
                 {{ count($cart) }} artículo(s) · ${{ number_format($this->cartSubtotal, 0, ',', '.') }}
             </div>
 
+            <div style="padding:8px 16px 12px;position:relative;">
+                @if($this->selectedClient)
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;color:#e5e7eb;font-size:12px;">
+                        <span>Cliente: {{ $this->selectedClient->name }} · {{ $this->selectedClient->document_number ?: $this->selectedClient->tax_id }}</span>
+                        <button type="button" wire:click="clearSelectedClient" style="color:#f59e0b;background:none;border:0;cursor:pointer;">Quitar</button>
+                    </div>
+                @else
+                    <label for="pos-client-search" style="display:block;font-size:11px;color:#9ca3af;margin-bottom:5px;">Cliente opcional · nombre, NIT o documento</label>
+                    <input id="pos-client-search" type="search" wire:model.live.debounce.300ms="clientSearch" placeholder="Buscar cliente..." style="width:100%;padding:8px;border:1px solid #374151;border-radius:6px;background:#111827;color:#f9fafb;" />
+                    @if(mb_strlen(trim($clientSearch)) >= 2)
+                        <div style="position:absolute;z-index:20;left:16px;right:16px;top:100%;max-height:220px;overflow:auto;background:#111827;border:1px solid #374151;border-radius:6px;">
+                            @forelse($this->clientSearchResults as $clientResult)
+                                <button type="button" wire:click="selectClient('{{ $clientResult->id }}')" style="display:block;width:100%;padding:9px;text-align:left;background:transparent;border:0;border-bottom:1px solid #1f2937;color:#f9fafb;cursor:pointer;">
+                                    <span style="display:block;">{{ $clientResult->name }}</span>
+                                    <small style="color:#9ca3af;">{{ $clientResult->document_type?->value }} {{ $clientResult->document_number ?: $clientResult->tax_id }}</small>
+                                </button>
+                            @empty
+                                <div style="padding:9px;color:#9ca3af;font-size:12px;">No se encontraron clientes</div>
+                            @endforelse
+                        </div>
+                    @endif
+                @endif
+            </div>
+
             <div class="pos-ticket-items">
                 @if(empty($cart))
                     <div class="pos-empty">
@@ -315,7 +339,7 @@
                             <span class="doc-total">${{ number_format($sale->grand_total, 0, ',', '.') }}</span>
                         </div>
                         <div class="doc-meta">
-                            <span>{{ $sale->issued_at?->format('d/m/Y H:i') }}</span>
+                            <span>{{ $sale->issuedAtInTimezone()?->format('d/m/Y H:i') }}</span>
                             <a href="{{ route('filament.admin.invoices.ticket', ['invoice' => $sale->id]) }}" target="_blank" class="doc-link">Ver ticket &rarr;</a>
                         </div>
                     </div>

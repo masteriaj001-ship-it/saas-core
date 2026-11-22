@@ -5,14 +5,16 @@ declare(strict_types=1);
 namespace App\Filament\Pages;
 
 use App\Enums\InvoiceDocumentTypeEnum;
+use App\Models\Contact;
 use App\Models\Item;
+use App\Modules\Facturacion\Actions\CompletePosSaleAction;
 use App\Modules\Facturacion\Models\Invoice;
-use App\Modules\Facturacion\Services\InvoiceCreationService;
 use App\Modules\Shared\Services\Print\EscPosService;
 use App\Modules\Shared\Services\Print\PrinterSettingsResolver;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 class PosPage extends Page
@@ -37,6 +39,10 @@ class PosPage extends Page
     public array $cart = [];
 
     public string $search = '';
+
+    public string $clientSearch = '';
+
+    public ?string $selectedContactId = null;
 
     public ?string $selectedCategory = null;
 
@@ -78,6 +84,65 @@ class PosPage extends Page
         }
 
         return $query->get();
+    }
+
+    public function getClientSearchResultsProperty(): Collection
+    {
+        $search = trim($this->clientSearch);
+
+        if (mb_strlen($search) < 2) {
+            return Contact::query()->whereRaw('1 = 0')->get();
+        }
+
+        return Contact::query()
+            ->where('tenant_id', Filament::getTenant()->id)
+            ->where('contact_type', 'client')
+            ->where(function ($query) use ($search): void {
+                $query->where('name', 'ilike', "%{$search}%")
+                    ->orWhere('document_number', 'ilike', "%{$search}%")
+                    ->orWhere('tax_id', 'ilike', "%{$search}%");
+            })
+            ->orderBy('name')
+            ->limit(8)
+            ->get();
+    }
+
+    public function getSelectedClientProperty(): ?Contact
+    {
+        if ($this->selectedContactId === null) {
+            return null;
+        }
+
+        return Contact::query()
+            ->where('tenant_id', Filament::getTenant()->id)
+            ->where('contact_type', 'client')
+            ->find($this->selectedContactId);
+    }
+
+    public function selectClient(string $contactId): void
+    {
+        $client = Contact::query()
+            ->where('tenant_id', Filament::getTenant()->id)
+            ->where('contact_type', 'client')
+            ->find($contactId);
+
+        if ($client === null) {
+            Notification::make()
+                ->title(__('Cliente no disponible'))
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        $this->selectedContactId = $client->id;
+        $this->clientSearch = '';
+    }
+
+    public function clearSelectedClient(): void
+    {
+        $this->selectedContactId = null;
+        $this->clientSearch = '';
     }
 
     public function getCategoriesProperty(): array
@@ -262,20 +327,17 @@ class PosPage extends Page
         try {
             $tenant = Filament::getTenant();
 
-            $invoice = DB::transaction(function () use ($tenant, $paymentData) {
-                $service = app(InvoiceCreationService::class);
-
-                return $service->create($tenant, InvoiceDocumentTypeEnum::Pos, [
-                    'items' => collect($this->cart)->map(fn ($item) => [
-                        'description' => $item['name'],
-                        'quantity' => $item['quantity'],
-                        'unit_price' => $item['price'],
-                        'discount' => 0,
-                    ])->toArray(),
-                    'payment' => $paymentData,
-                    'notes' => 'POS - '.auth()->user()->name,
-                ]);
-            });
+            $invoice = app(CompletePosSaleAction::class)->execute($tenant, [
+                'contact_id' => $this->selectedContactId,
+                'items' => collect($this->cart)->map(fn ($item) => [
+                    'description' => $item['name'],
+                    'quantity' => $item['quantity'],
+                    'unit_price' => $item['price'],
+                    'discount' => 0,
+                ])->toArray(),
+                'payment' => $paymentData,
+                'notes' => 'POS - '.auth()->user()->name,
+            ]);
 
             $this->lastInvoiceId = $invoice->id;
             $this->cart = [];
@@ -283,6 +345,7 @@ class PosPage extends Page
             $this->showTicketModal = true;
             $this->paymentMethod = 'cash';
             $this->amountReceived = 0;
+            $this->clearSelectedClient();
             $this->search = '';
             $this->selectedCategory = null;
 

@@ -30,7 +30,7 @@ final class TicketRenderer
 
         return [
             'document_number' => $invoice->document_number,
-            'issued_at' => $invoice->issued_at?->format('d/m/Y H:i'),
+            'issued_at' => $invoice->issuedAtInTimezone()?->format('d/m/Y H:i'),
             'items' => $items,
             'subtotal' => (float) $invoice->subtotal,
             'tax_total' => (float) $invoice->tax_total,

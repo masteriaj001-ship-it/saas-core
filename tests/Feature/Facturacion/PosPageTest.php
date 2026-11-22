@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace Tests\Feature\Facturacion;
 
 use App\Filament\Pages\PosPage;
+use App\Models\Contact;
 use App\Models\Item;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Modules\Caja\Models\CashMovement;
+use App\Modules\Caja\Services\CashMovementService;
 use App\Modules\Facturacion\Models\Invoice;
 use App\Services\TenantManager;
 use Filament\Facades\Filament;
@@ -199,6 +202,7 @@ class PosPageTest extends TestCase
     public function test_pos_page_checkout_creates_invoice(): void
     {
         $item = Item::factory()->product()->for($this->tenant)->create(['price' => 15000, 'stock' => 10]);
+        CashMovementService::openShift($this->user, 100000);
 
         Livewire::test(PosPage::class)
             ->call('addItem', $item->id)
@@ -236,6 +240,7 @@ class PosPageTest extends TestCase
     public function test_pos_page_checkout_opens_ticket_modal(): void
     {
         $item = Item::factory()->product()->for($this->tenant)->create(['price' => 15000, 'stock' => 10]);
+        CashMovementService::openShift($this->user, 100000);
 
         $component = Livewire::test(PosPage::class);
         $component
@@ -249,6 +254,114 @@ class PosPageTest extends TestCase
         $component
             ->assertSet('showTicketModal', true)
             ->assertSet('lastInvoiceId', $invoice?->id);
+    }
+
+    public function test_pos_customer_search_finds_existing_client_by_document_and_hides_other_tenants(): void
+    {
+        $client = Contact::factory()->client()->for($this->tenant)->create([
+            'name' => 'Cliente Demo',
+            'document_type' => 'NIT',
+            'document_number' => '900123456',
+            'tax_id' => '901234567-8',
+        ]);
+        $otherTenant = Tenant::factory()->create();
+        $foreignClient = Contact::factory()->client()->for($otherTenant)->create([
+            'name' => 'Cliente Ajeno',
+            'document_type' => 'NIT',
+            'document_number' => '900123457',
+        ]);
+
+        Livewire::test(PosPage::class)
+            ->set('clientSearch', '900123456')
+            ->assertSee('Cliente Demo')
+            ->assertDontSee('Cliente Ajeno')
+            ->set('clientSearch', '901234567-8')
+            ->assertSee('Cliente Demo')
+            ->assertDontSee('Cliente Ajeno')
+            ->call('selectClient', $client->id)
+            ->assertSet('selectedContactId', $client->id);
+
+        $this->assertNotSame($client->id, $foreignClient->id);
+    }
+
+    public function test_pos_checkout_associates_client_and_records_sale_in_open_cash_shift(): void
+    {
+        $client = Contact::factory()->client()->for($this->tenant)->create([
+            'name' => 'Cliente POS',
+            'document_type' => 'CC',
+            'document_number' => '1020304050',
+        ]);
+        $item = Item::factory()->product()->for($this->tenant)->create(['price' => 25000, 'stock' => 10]);
+        $shift = CashMovementService::openShift($this->user, 100000);
+
+        Livewire::test(PosPage::class)
+            ->call('addItem', $item->id)
+            ->call('selectClient', $client->id)
+            ->set('paymentMethod', 'cash')
+            ->set('amountReceived', 25000)
+            ->call('checkout');
+
+        $invoice = Invoice::query()->where('document_type', 'pos')->sole();
+
+        $this->assertSame($client->id, $invoice->contact_id);
+        $this->assertDatabaseHas('cash_movements', [
+            'shift_id' => $shift->id,
+            'invoice_id' => $invoice->id,
+            'type' => 'sale',
+            'payment_method' => 'cash',
+            'amount' => 25000,
+        ]);
+        $this->assertSame(125000.0, (float) $shift->fresh()->expected_cash);
+    }
+
+    public function test_pos_card_and_transfer_sales_do_not_increase_physical_cash_expected(): void
+    {
+        $shift = CashMovementService::openShift($this->user, 100000);
+
+        foreach (['card', 'transfer'] as $method) {
+            $item = Item::factory()->product()->for($this->tenant)->create(['price' => 10000, 'stock' => 10]);
+
+            Livewire::test(PosPage::class)
+                ->call('addItem', $item->id)
+                ->set('paymentMethod', $method)
+                ->call('checkout');
+        }
+
+        $this->assertSame(100000.0, (float) $shift->fresh()->expected_cash);
+        $this->assertDatabaseCount('cash_movements', 3);
+        $this->assertSame(20000.0, (float) CashMovement::query()->where('type', 'sale')->sum('amount'));
+    }
+
+    public function test_pos_checkout_rejects_a_contact_from_another_tenant(): void
+    {
+        $otherTenant = Tenant::factory()->create();
+        $foreignClient = Contact::factory()->client()->for($otherTenant)->create();
+        $item = Item::factory()->product()->for($this->tenant)->create(['price' => 15000, 'stock' => 10]);
+        CashMovementService::openShift($this->user, 100000);
+
+        $component = Livewire::test(PosPage::class)
+            ->call('addItem', $item->id)
+            ->set('selectedContactId', $foreignClient->id)
+            ->set('amountReceived', 15000)
+            ->call('checkout');
+
+        $this->assertSame(0, Invoice::query()->count());
+        $this->assertSame(0, CashMovement::query()->where('type', 'sale')->count());
+        $this->assertCount(1, $component->get('cart'));
+    }
+
+    public function test_pos_checkout_without_an_open_shift_does_not_persist_a_paid_invoice(): void
+    {
+        $item = Item::factory()->product()->for($this->tenant)->create(['price' => 15000, 'stock' => 10]);
+
+        $component = Livewire::test(PosPage::class)
+            ->call('addItem', $item->id)
+            ->set('amountReceived', 15000)
+            ->call('checkout');
+
+        $this->assertSame(0, Invoice::query()->count());
+        $this->assertSame(0, CashMovement::query()->where('type', 'sale')->count());
+        $this->assertCount(1, $component->get('cart'));
     }
 
     public function test_pos_page_close_ticket_modal(): void

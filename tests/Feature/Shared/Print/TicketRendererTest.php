@@ -23,7 +23,9 @@ class TicketRendererTest extends TestCase
     {
         parent::setUp();
 
-        $tenant = Tenant::factory()->create();
+        $tenant = Tenant::factory()->create([
+            'settings' => ['timezone' => 'America/Bogota'],
+        ]);
         $user = User::factory()->for($tenant)->create();
         $contact = Contact::factory()->for($tenant)->client()->create();
 
@@ -41,7 +43,7 @@ class TicketRendererTest extends TestCase
             'subtotal' => 1000.00,
             'tax_total' => 190.00,
             'grand_total' => 1190.00,
-            'issued_at' => now(),
+            'issued_at' => now('UTC')->setDate(2026, 11, 21)->setTime(1, 15, 27),
         ]);
 
         $this->invoice->items()->create([
@@ -67,6 +69,7 @@ class TicketRendererTest extends TestCase
         $this->assertArrayHasKey('grand_total', $payload);
 
         $this->assertSame('PV-000001', $payload['document_number']);
+        $this->assertSame('20/11/2026 20:15', $payload['issued_at']);
         $this->assertSame(1190.00, $payload['grand_total']);
         $this->assertCount(1, $payload['items']);
         $this->assertSame('Pastilla de freno', $payload['items'][0]['description']);

@@ -14,6 +14,7 @@ use App\Modules\Facturacion\Exceptions\PaymentExceedsBalanceException;
 use App\Modules\Facturacion\Models\Invoice;
 use App\Modules\Facturacion\Services\InvoiceCreationService;
 use App\Services\TenantManager;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -68,6 +69,41 @@ class PosCheckoutTest extends TestCase
         $this->assertStringStartsWith('POS', $invoice->document_number);
         $this->assertCount(1, $invoice->items);
         $this->assertCount(1, $invoice->payments);
+    }
+
+    public function test_pos_invoice_keeps_the_issue_instant_in_utc_and_snapshots_tenant_timezone(): void
+    {
+        $this->tenant->update(['settings' => ['timezone' => 'America/Bogota']]);
+        Carbon::setTestNow(Carbon::parse('2026-11-21 01:15:27', 'UTC'));
+
+        try {
+            $item = Item::factory()->product()->for($this->tenant)->create([
+                'price' => 50000,
+                'stock' => 10,
+            ]);
+
+            $invoice = app(InvoiceCreationService::class)->create($this->tenant, InvoiceDocumentTypeEnum::Pos, [
+                'items' => [[
+                    'description' => $item->name,
+                    'quantity' => 1,
+                    'unit_price' => 50000,
+                    'discount' => 0,
+                ]],
+                'payment' => [
+                    'method' => PaymentMethodEnum::Cash->value,
+                    'amount' => 50000,
+                    'cash_received' => 50000,
+                ],
+            ]);
+
+            $storedInstant = Carbon::parse($invoice->getRawOriginal('issued_at'), 'UTC');
+
+            $this->assertSame('2026-11-21 01:15:27', $storedInstant->format('Y-m-d H:i:s'));
+            $this->assertSame('America/Bogota', $invoice->issued_timezone);
+            $this->assertSame('20/11/2026 20:15:27', $invoice->issuedAtInTimezone()?->format('d/m/Y H:i:s'));
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     public function test_creates_pos_invoice_with_multiple_items(): void

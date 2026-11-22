@@ -69,7 +69,7 @@
     <div class="divider"></div>
 
     <div class="row"><span>Factura:</span><span>{{ $invoice->document_number }}</span></div>
-    <div class="row"><span>Fecha:</span><span>{{ ($invoice->issued_at ?? now())->format('d/m/Y H:i') }}</span></div>
+    <div class="row"><span>Fecha:</span><span>{{ $invoice->issuedAtInTimezone()?->format('d/m/Y H:i') ?? now()->setTimezone($invoice->issuedTimezone())->format('d/m/Y H:i') }}</span></div>
     @if ($invoice->contact)
         <div class="row"><span>Cliente:</span><span>{{ $invoice->contact->name }}</span></div>
     @endif
