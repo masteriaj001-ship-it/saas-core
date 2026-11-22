@@ -11,9 +11,13 @@ declare(strict_types=1);
  * can actually observe them: the negative control only means something
  * together with the positive control ("A sees A").
  *
- * Cases for `invoices`, `invoice_items` and `invoice_payments` stay skipped
- * until the gated RLS policies migration of SEC-004 is created and executed
- * with the owner's literal APROBADO. Omitted is not verified.
+ * Reads and writes for `invoices`, `invoice_items` and `invoice_payments`
+ * run against the policies created by
+ * `2026_11_04_000002_add_rls_policies_to_invoice_tables` (SEC-004, applied
+ * 2026-11-18 with the owner's literal APROBADO #2). Each write case asserts
+ * the positive control first, so a missing GRANT shows up as a failed
+ * positive instead of masquerading as RLS enforcement: a `permission denied`
+ * is not accepted as evidence that the policy blocked the write.
  *
  * @see \Tests\Feature\Facturacion\Api\InvoiceApiTest
  */
@@ -22,8 +26,10 @@ namespace Tests\Feature\Security;
 
 use App\Models\Tenant;
 use App\Services\TenantManager;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 final class InvoiceApiRlsTest extends TestCase
@@ -130,10 +136,6 @@ final class InvoiceApiRlsTest extends TestCase
 
     public function test_cannot_read_other_tenant_invoice_via_rls(): void
     {
-        $this->markTestSkipped(
-            'requiere políticas RLS de la migración gated (SEC-004).',
-        );
-
         DB::table('invoices')->insert([
             'id' => DB::raw('gen_random_uuid()'),
             'tenant_id' => $this->tenantA->id,
@@ -175,10 +177,6 @@ final class InvoiceApiRlsTest extends TestCase
 
     public function test_cannot_read_other_tenant_invoice_items_via_rls(): void
     {
-        $this->markTestSkipped(
-            'requiere políticas RLS de la migración gated (SEC-004).',
-        );
-
         $invoiceId = 'aaaaaaa1-0000-4000-8000-000000000001';
 
         DB::table('invoices')->insert([
@@ -231,10 +229,6 @@ final class InvoiceApiRlsTest extends TestCase
 
     public function test_cannot_read_other_tenant_invoice_payments_via_rls(): void
     {
-        $this->markTestSkipped(
-            'requiere políticas RLS de la migración gated (SEC-004).',
-        );
-
         $invoiceId = 'aaaaaaa2-0000-4000-8000-000000000002';
 
         DB::table('invoices')->insert([
@@ -284,5 +278,242 @@ final class InvoiceApiRlsTest extends TestCase
             $foreign,
             'Tenant B should NOT see Tenant A\'s invoice payments via RLS.',
         );
+    }
+
+    /**
+     * Escritura cruzada en `invoices`: INSERT con tenant ajeno rechazado por
+     * la política, UPDATE/DELETE ajenos sin efecto. El control positivo
+     * (INSERT con el tenant del contexto) prueba que existen los GRANT.
+     */
+    public function test_cannot_write_invoices_of_other_tenant_via_rls(): void
+    {
+        $foreignInvoiceId = $this->insertInvoiceRow($this->tenantB, 'FE-900001');
+
+        $this->tenantManager->setTenantContext($this->tenantA->id);
+
+        $this->insertInvoiceViaRls($this->tenantA, 'FE-900002');
+
+        $this->assertSame(
+            1,
+            DB::connection('pgsql-rls')->table('invoices')->where('document_number', 'FE-900002')->count(),
+            'Positive control: un INSERT con el tenant del contexto debe entrar.',
+        );
+
+        try {
+            $this->insertInvoiceViaRls($this->tenantB, 'FE-900003');
+            $this->fail('RLS aceptó un INSERT de factura para otro tenant.');
+        } catch (QueryException $exception) {
+            $this->assertMatchesRegularExpression(
+                '/violates row-level security policy/i',
+                $exception->getMessage(),
+                'El INSERT cruzado debe fallar por RLS, no por permisos.',
+            );
+        }
+
+        $updated = DB::connection('pgsql-rls')
+            ->table('invoices')
+            ->where('id', $foreignInvoiceId)
+            ->update(['notes' => 'alterada']);
+
+        $deleted = DB::connection('pgsql-rls')
+            ->table('invoices')
+            ->where('id', $foreignInvoiceId)
+            ->delete();
+
+        $this->assertSame(0, $updated, 'UPDATE sobre una factura ajena debe afectar cero filas.');
+        $this->assertSame(0, $deleted, 'DELETE sobre una factura ajena debe afectar cero filas.');
+
+        $survivor = DB::table('invoices')->where('id', $foreignInvoiceId)->first();
+        $this->assertNotNull($survivor, 'La factura ajena no debe desaparecer.');
+        $this->assertNull($survivor->notes, 'La factura ajena no debe quedar modificada.');
+    }
+
+    public function test_cannot_write_invoice_items_of_other_tenant_via_rls(): void
+    {
+        $ownInvoiceId = $this->insertInvoiceRow($this->tenantA, 'FE-900011');
+        $foreignInvoiceId = $this->insertInvoiceRow($this->tenantB, 'FE-900012');
+        $foreignItemId = $this->insertItemRow($foreignInvoiceId, $this->tenantB, 'item ajeno');
+
+        $this->tenantManager->setTenantContext($this->tenantA->id);
+
+        DB::connection('pgsql-rls')->table('invoice_items')->insert([
+            'id' => DB::raw('gen_random_uuid()'),
+            'tenant_id' => $this->tenantA->id,
+            'invoice_id' => $ownInvoiceId,
+            'description' => 'item propio',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->assertSame(
+            1,
+            DB::connection('pgsql-rls')->table('invoice_items')->where('description', 'item propio')->count(),
+            'Positive control: un INSERT de item con el tenant del contexto debe entrar.',
+        );
+
+        try {
+            DB::connection('pgsql-rls')->table('invoice_items')->insert([
+                'id' => DB::raw('gen_random_uuid()'),
+                'tenant_id' => $this->tenantB->id,
+                'invoice_id' => $foreignInvoiceId,
+                'description' => 'item cruzado',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            $this->fail('RLS aceptó un INSERT de item para otro tenant.');
+        } catch (QueryException $exception) {
+            $this->assertMatchesRegularExpression(
+                '/violates row-level security policy/i',
+                $exception->getMessage(),
+                'El INSERT cruzado debe fallar por RLS, no por permisos.',
+            );
+        }
+
+        $updated = DB::connection('pgsql-rls')
+            ->table('invoice_items')
+            ->where('id', $foreignItemId)
+            ->update(['description' => 'alterado']);
+
+        $deleted = DB::connection('pgsql-rls')
+            ->table('invoice_items')
+            ->where('id', $foreignItemId)
+            ->delete();
+
+        $this->assertSame(0, $updated, 'UPDATE sobre un item ajeno debe afectar cero filas.');
+        $this->assertSame(0, $deleted, 'DELETE sobre un item ajeno debe afectar cero filas.');
+        $this->assertSame(
+            'item ajeno',
+            DB::table('invoice_items')->where('id', $foreignItemId)->value('description'),
+            'El item ajeno no debe quedar modificado ni eliminado.',
+        );
+    }
+
+    public function test_cannot_write_invoice_payments_of_other_tenant_via_rls(): void
+    {
+        $ownInvoiceId = $this->insertInvoiceRow($this->tenantA, 'FE-900021');
+        $foreignInvoiceId = $this->insertInvoiceRow($this->tenantB, 'FE-900022');
+        $foreignPaymentId = $this->insertPaymentRow($foreignInvoiceId, $this->tenantB);
+
+        $this->tenantManager->setTenantContext($this->tenantA->id);
+
+        DB::connection('pgsql-rls')->table('invoice_payments')->insert([
+            'id' => DB::raw('gen_random_uuid()'),
+            'tenant_id' => $this->tenantA->id,
+            'invoice_id' => $ownInvoiceId,
+            'payment_method' => 'cash',
+            'amount' => 50,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->assertSame(
+            1,
+            DB::connection('pgsql-rls')->table('invoice_payments')->where('invoice_id', $ownInvoiceId)->count(),
+            'Positive control: un INSERT de pago con el tenant del contexto debe entrar.',
+        );
+
+        try {
+            DB::connection('pgsql-rls')->table('invoice_payments')->insert([
+                'id' => DB::raw('gen_random_uuid()'),
+                'tenant_id' => $this->tenantB->id,
+                'invoice_id' => $foreignInvoiceId,
+                'payment_method' => 'cash',
+                'amount' => 50,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            $this->fail('RLS aceptó un INSERT de pago para otro tenant.');
+        } catch (QueryException $exception) {
+            $this->assertMatchesRegularExpression(
+                '/violates row-level security policy/i',
+                $exception->getMessage(),
+                'El INSERT cruzado debe fallar por RLS, no por permisos.',
+            );
+        }
+
+        $updated = DB::connection('pgsql-rls')
+            ->table('invoice_payments')
+            ->where('id', $foreignPaymentId)
+            ->update(['amount' => 999]);
+
+        $deleted = DB::connection('pgsql-rls')
+            ->table('invoice_payments')
+            ->where('id', $foreignPaymentId)
+            ->delete();
+
+        $this->assertSame(0, $updated, 'UPDATE sobre un pago ajeno debe afectar cero filas.');
+        $this->assertSame(0, $deleted, 'DELETE sobre un pago ajeno debe afectar cero filas.');
+        $this->assertSame(
+            '10.00',
+            (string) DB::table('invoice_payments')->where('id', $foreignPaymentId)->value('amount'),
+            'El pago ajeno no debe quedar modificado ni eliminado.',
+        );
+    }
+
+    private function insertInvoiceRow(Tenant $tenant, string $documentNumber): string
+    {
+        $id = (string) Str::uuid();
+
+        DB::table('invoices')->insert([
+            'id' => $id,
+            'tenant_id' => $tenant->id,
+            'document_type' => 'invoice',
+            'prefix' => 'FE',
+            'sequence' => fake()->unique()->numberBetween(1, 999999),
+            'document_number' => $documentNumber,
+            'status' => 'draft',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $id;
+    }
+
+    private function insertInvoiceViaRls(Tenant $tenant, string $documentNumber): void
+    {
+        DB::connection('pgsql-rls')->table('invoices')->insert([
+            'id' => DB::raw('gen_random_uuid()'),
+            'tenant_id' => $tenant->id,
+            'document_type' => 'invoice',
+            'prefix' => 'FE',
+            'sequence' => fake()->unique()->numberBetween(1, 999999),
+            'document_number' => $documentNumber,
+            'status' => 'draft',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    private function insertItemRow(string $invoiceId, Tenant $tenant, string $description): string
+    {
+        $id = (string) Str::uuid();
+
+        DB::table('invoice_items')->insert([
+            'id' => $id,
+            'tenant_id' => $tenant->id,
+            'invoice_id' => $invoiceId,
+            'description' => $description,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $id;
+    }
+
+    private function insertPaymentRow(string $invoiceId, Tenant $tenant): string
+    {
+        $id = (string) Str::uuid();
+
+        DB::table('invoice_payments')->insert([
+            'id' => $id,
+            'tenant_id' => $tenant->id,
+            'invoice_id' => $invoiceId,
+            'payment_method' => 'cash',
+            'amount' => 10,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $id;
     }
 }

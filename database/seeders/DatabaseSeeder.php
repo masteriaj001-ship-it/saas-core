@@ -272,7 +272,7 @@ class DatabaseSeeder extends Seeder
                 'contact_id' => $contact->id,
                 'code' => $code,
                 'title' => $wo['title'],
-                'description' => $wo['description'],
+                'internal_notes' => $wo['description'],
                 'status' => $wo['status'],
                 'priority' => $wo['priority'],
                 'started_at' => $startedAt,
