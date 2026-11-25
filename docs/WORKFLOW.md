@@ -15,7 +15,7 @@ GATE 0 — /enrich_us
 
 TÚ: "Quiero un módulo de órdenes de trabajo"
 AGENTE: Analiza código existente → produce FEATURE_SPEC.md
-TÚ: Revisas → escribes APROBADO
+TÚ: Revisas → escribes OK
 
 GATE 1 — /new
 
@@ -138,7 +138,7 @@ La plantilla está en `docs/features/FEATURE_SPEC_TEMPLATE.md`. Cuando pidas un 
 - [ ] TenantIsolationTest para [entidad]
 ```
 
-Lo lees, si estás de acuerdo dices **"APROBADO"**, y yo ejecuto todo.
+Lo lees, si estás de acuerdo dices **"OK"** y yo ejecuto el plan aprobado; `APROBADO` se pide por separado solo para migraciones o esquema (`AGENTS.md:434-435`).
 
 ---
 
@@ -146,7 +146,7 @@ Lo lees, si estás de acuerdo dices **"APROBADO"**, y yo ejecuto todo.
 
 ```
 1️⃣ "Necesito X"           → Yo analizo y propongo spec
-2️⃣ "APROBADO"             → Yo ejecuto TODO
+2️⃣ "OK"                   → Yo ejecuto el plan aprobado
 3️⃣ Pruebas                → Tú verificas en el navegador
 ```
 
