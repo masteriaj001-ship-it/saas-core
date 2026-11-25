@@ -1,7 +1,7 @@
 # PROJECT STATE — ProyectDashboard
 
-> Stack: Laravel ^13.8 · PHP ^8.3 · PostgreSQL 16.14 · Filament ^5.6 · RLS Nativo
-> Última actualización: 2026-08-26 (SUPERADMIN PANEL — EXPIRY DOWNGRADE + COMPACT DASHBOARD. 505 TESTS, 1153 ASSERTIONS)
+> Stack: Laravel ^13.8 · PHP ^8.5 · PostgreSQL 16.14 · Filament ^5.6 · RLS Nativo
+> Última actualización: 2026-10-21 (snapshot canónico: `engram.json` v1.1.92)
 
 ---
 
