@@ -26,7 +26,7 @@ FASE 1 — Análisis y Diseño
 Entregable: FEATURE_SPEC.md
 Antes de escribir una sola línea de código, el agente o desarrollador debe producir un documento con:
 
-Para trabajo de riesgo medio/alto, completar además el checklist DDD Lite de `specs/templates/WORK_ITEM.md`: contexto, términos del glosario, invariante, efecto observable e impacto en RLS.
+Para trabajo de riesgo medio/alto, completar además el checklist DDD Lite de `../specs/templates/WORK_ITEM.md`: contexto, términos del glosario, invariante, efecto observable e impacto en RLS.
 markdown## Feature: [nombre del feature]
 
 ### Descripción

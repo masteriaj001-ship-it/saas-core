@@ -27,5 +27,5 @@ La descripción operativa de RLS y del tenant está en [`docs/01_MULTI_TENANT_FL
 |---|---|---|
 | ODD | *Organic Driven Development*: enrutador proporcional de trabajo (DEC-0002). | DDD |
 | DDD Lite | Arquitectura de dominio por módulos (`ARCHITECTURE_MANIFEST.md` R-01). | ODD, CQRS, Event Sourcing |
-| `OK` | Autorización para el plan general y para crear/editar documentación (`AGENTS.md:513`). | `APROBADO` |
+| `OK` | Autorización para el plan general, crear/editar documentación y commits de documentación (`AGENTS.md:513`). | `APROBADO` |
 | `APROBADO` | Token literal para migraciones y ejecución de esquema (`AGENTS.md:434-435`). | `OK`, `dale`, `procede` |

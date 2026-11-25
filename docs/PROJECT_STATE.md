@@ -2,6 +2,7 @@
 
 > Stack: Laravel ^13.8 · PHP ^8.5 · PostgreSQL 16.14 · Filament ^5.6 · RLS Nativo
 > Última actualización: 2026-10-21 (snapshot canónico: `engram.json` v1.1.92)
+> Nota: el cuerpo conserva el estado histórico de 2026-08-26; solo la cabecera se reconcilió desde `engram.json`. Las cifras siguientes no se han vuelto a verificar en esta fase.
 
 ---
 
