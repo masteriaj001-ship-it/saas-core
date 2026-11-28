@@ -28,6 +28,7 @@ class SuperadminPanelProvider extends PanelProvider
         return $panel
             ->id('superadmin')
             ->path('superadmin')
+            ->strictAuthorization()
             ->login()
             ->passwordReset()
             ->colors([

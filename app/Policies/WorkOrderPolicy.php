@@ -6,12 +6,15 @@ namespace App\Policies;
 
 use App\Models\User;
 use App\Modules\Talleres\Models\WorkOrder;
+use App\Policies\Concerns\ExplicitDestructiveActions;
 
 class WorkOrderPolicy
 {
+    use ExplicitDestructiveActions;
+
     public function viewAny(User $user): bool
     {
-        return $user->can('view_work_orders');
+        return $this->canAccessSuperadminPanel($user) || $user->can('view_work_orders');
     }
 
     public function view(User $user, WorkOrder $workOrder): bool
@@ -43,6 +46,11 @@ class WorkOrderPolicy
             return false;
         }
 
+        return $user->can('delete_work_orders');
+    }
+
+    public function deleteAny(User $user): bool
+    {
         return $user->can('delete_work_orders');
     }
 }

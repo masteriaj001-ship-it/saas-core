@@ -6,9 +6,12 @@ namespace App\Policies;
 
 use App\Models\Item;
 use App\Models\User;
+use App\Policies\Concerns\ExplicitDestructiveActions;
 
 class ItemPolicy
 {
+    use ExplicitDestructiveActions;
+
     public function viewAny(User $user): bool
     {
         return $user->can('view_items');
@@ -30,6 +33,11 @@ class ItemPolicy
     }
 
     public function delete(User $user, Item $item): bool
+    {
+        return $user->can('delete_items');
+    }
+
+    public function deleteAny(User $user): bool
     {
         return $user->can('delete_items');
     }

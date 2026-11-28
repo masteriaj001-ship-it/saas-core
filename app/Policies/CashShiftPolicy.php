@@ -6,9 +6,12 @@ namespace App\Policies;
 
 use App\Models\User;
 use App\Modules\Caja\Models\CashShift;
+use App\Policies\Concerns\ExplicitDestructiveActions;
 
 class CashShiftPolicy
 {
+    use ExplicitDestructiveActions;
+
     public function viewAny(User $user): bool
     {
         return $user->can('view_cash_shifts');
@@ -30,6 +33,11 @@ class CashShiftPolicy
     }
 
     public function delete(User $user, CashShift $shift): bool
+    {
+        return $user->can('delete_cash_shifts');
+    }
+
+    public function deleteAny(User $user): bool
     {
         return $user->can('delete_cash_shifts');
     }
