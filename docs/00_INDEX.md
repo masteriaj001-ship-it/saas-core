@@ -1,7 +1,7 @@
 # ProyectDashboard — Documentation Index
 Jaosoft Engineering Standards v1.1
 
-Stack: Laravel 13 · PHP 8.5 · PostgreSQL 18 · Filament 5 · Docker (Sail) · RLS Nativo
+Stack: Laravel 13 · PHP 8.5 · PostgreSQL 16.14 · Filament 5 · Docker (Sail) · RLS Nativo
 
 ---
 
@@ -13,8 +13,10 @@ Stack: Laravel 13 · PHP 8.5 · PostgreSQL 18 · Filament 5 · Docker (Sail) · 
 | `02_ELOQUENT_AND_MIGRATIONS.md` | Devs | Modelos, traits, migraciones |
 | `03_SDLC_FEATURE_LIFECYCLE.md` | Todos | Cómo nace y muere un feature |
 | `PIPELINE.md` | Devs | Pipeline de agentes headless (run.sh), gate Plan+OK, métricas |
-| `proyect-dashboard/docs/PROJECT_STATE.md` | Todos | Estado actual del proyecto |
-| `proyect-dashboard/docs/WORKFLOW.md` | Todos | Cómo operar con agentes IA |
+| `docs/domain/CONTEXT_MAP.md` | Todos | Contextos candidatos y límites DDD Lite |
+| `docs/domain/GLOSSARY.md` | Todos | Lenguaje ubicuo: término ↔ símbolo en código |
+| `docs/PROJECT_STATE.md` | Todos | Estado legible del proyecto (fuente canónica: `engram.json`) |
+| `docs/WORKFLOW.md` | Todos | Cómo operar con agentes IA (`AGENTS.md` prevalece) |
 | `AGENTS.md` | Agentes IA | Reglas mandatorias de gobernanza |
 
 ---
@@ -88,7 +90,7 @@ QUEUE_CONNECTION=redis
 |---|---|
 | PHP | 8.5 |
 | Laravel | 13.x |
-| PostgreSQL | 18.0 |
+| PostgreSQL | 16.14 |
 | Filament | 5.x |
 | Docker / Sail | 1.x / latest |
 
