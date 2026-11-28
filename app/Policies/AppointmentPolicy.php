@@ -6,9 +6,12 @@ namespace App\Policies;
 
 use App\Models\User;
 use App\Modules\Talleres\Models\Appointment;
+use App\Policies\Concerns\ExplicitDestructiveActions;
 
 class AppointmentPolicy
 {
+    use ExplicitDestructiveActions;
+
     public function viewAny(User $user): bool
     {
         return $user->hasRole(['owner', 'editor', 'viewer', 'mechanic']);
@@ -32,5 +35,10 @@ class AppointmentPolicy
     public function delete(User $user, Appointment $appointment): bool
     {
         return $user->hasRole(['owner']);
+    }
+
+    public function deleteAny(User $user): bool
+    {
+        return $user->hasRole('owner');
     }
 }

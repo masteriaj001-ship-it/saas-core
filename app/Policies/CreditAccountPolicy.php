@@ -6,9 +6,12 @@ namespace App\Policies;
 
 use App\Models\User;
 use App\Modules\Facturacion\Models\CreditAccount;
+use App\Policies\Concerns\ExplicitDestructiveActions;
 
 class CreditAccountPolicy
 {
+    use ExplicitDestructiveActions;
+
     public function viewAny(User $user): bool
     {
         return $user->can('view_credit_accounts');
@@ -30,6 +33,11 @@ class CreditAccountPolicy
     }
 
     public function delete(User $user, CreditAccount $account): bool
+    {
+        return $user->can('delete_credit_accounts');
+    }
+
+    public function deleteAny(User $user): bool
     {
         return $user->can('delete_credit_accounts');
     }

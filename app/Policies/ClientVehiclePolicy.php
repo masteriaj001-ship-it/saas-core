@@ -6,9 +6,12 @@ namespace App\Policies;
 
 use App\Models\User;
 use App\Modules\Talleres\Models\ClientVehicle;
+use App\Policies\Concerns\ExplicitDestructiveActions;
 
 class ClientVehiclePolicy
 {
+    use ExplicitDestructiveActions;
+
     public function viewAny(User $user): bool
     {
         return $user->can('view_client_vehicles');
@@ -30,6 +33,11 @@ class ClientVehiclePolicy
     }
 
     public function delete(User $user, ClientVehicle $vehicle): bool
+    {
+        return $user->can('delete_client_vehicles');
+    }
+
+    public function deleteAny(User $user): bool
     {
         return $user->can('delete_client_vehicles');
     }

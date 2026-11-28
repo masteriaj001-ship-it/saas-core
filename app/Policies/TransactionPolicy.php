@@ -6,9 +6,12 @@ namespace App\Policies;
 
 use App\Models\Transaction;
 use App\Models\User;
+use App\Policies\Concerns\ExplicitDestructiveActions;
 
 class TransactionPolicy
 {
+    use ExplicitDestructiveActions;
+
     public function viewAny(User $user): bool
     {
         return $user->can('view_transactions');
@@ -39,6 +42,11 @@ class TransactionPolicy
             return false;
         }
 
+        return $user->can('delete_transactions');
+    }
+
+    public function deleteAny(User $user): bool
+    {
         return $user->can('delete_transactions');
     }
 }

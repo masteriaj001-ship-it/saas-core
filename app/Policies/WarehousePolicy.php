@@ -6,9 +6,12 @@ namespace App\Policies;
 
 use App\Models\User;
 use App\Modules\Inventario\Models\Warehouse;
+use App\Policies\Concerns\ExplicitDestructiveActions;
 
 class WarehousePolicy
 {
+    use ExplicitDestructiveActions;
+
     public function viewAny(User $user): bool
     {
         return $user->can('view_warehouses');
@@ -30,6 +33,11 @@ class WarehousePolicy
     }
 
     public function delete(User $user, Warehouse $warehouse): bool
+    {
+        return $user->can('delete_warehouses');
+    }
+
+    public function deleteAny(User $user): bool
     {
         return $user->can('delete_warehouses');
     }
