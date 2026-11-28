@@ -34,3 +34,6 @@ Thumbs.db
 
 # Worktrees locales de git (aislamiento)
 .worktrees/
+
+# Documentos de planificación locales (no versionados en el repo público)
+/docs/specs/
